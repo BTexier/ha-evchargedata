@@ -11,7 +11,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import slugify
 
 from .const import DOMAIN, SIGNAL_UPDATED
-from .hub import ChargerEntity, Hub
+from .hub import ChargerEntity, Hub, VehicleEntity
 from .stats import consumption_since
 
 
@@ -24,7 +24,10 @@ async def async_setup_entry(
             [SessionEnergySensor(hub, cid), SessionCostSensor(hub, cid)], config_subentry_id=cid
         )
     for vid in hub.vehicles:
-        async_add_entities([VehicleConsumptionSensor(hub, vid)], config_subentry_id=vid)
+        async_add_entities(
+            [VehicleConsumptionSensor(hub, vid), RechargeCostSensor(hub, vid)],
+            config_subentry_id=vid,
+        )
 
 
 class SessionEnergySensor(ChargerEntity, SensorEntity):
@@ -105,3 +108,36 @@ class VehicleConsumptionSensor(SensorEntity):
     @callback
     def _on_change(self, event: Event) -> None:
         self.async_write_ha_state()
+
+
+class RechargeCostSensor(VehicleEntity, SensorEntity):
+    """Estimated cost of charging from the current level to the target, tonight."""
+
+    platform_domain = "sensor"
+    _attr_translation_key = "recharge_cost"
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_suggested_display_precision = 2
+
+    def __init__(self, hub: Hub, vehicle_id: str) -> None:
+        super().__init__(hub, vehicle_id, "recharge_cost", "cout_recharge_estime")
+        self._attr_native_unit_of_measurement = hub.hass.config.currency
+
+    @property
+    def native_value(self) -> float | None:
+        cost = self.hub.readiness(self.vehicle_id)["cost"]
+        return None if cost is None else round(cost, 2)
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        r = self.hub.readiness(self.vehicle_id)
+        return {
+            k: r[k]
+            for k in (
+                "energy_kwh",
+                "price_per_kwh",
+                "band",
+                "efficiency",
+                "efficiency_source",
+                "price_source",
+            )
+        }

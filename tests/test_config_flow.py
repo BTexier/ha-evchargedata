@@ -45,6 +45,7 @@ async def test_main_entry_then_charger_and_vehicle(hass):
         "capacity_kwh": 27.5,
         "soc_entity": "sensor.twingo_battery",
         "target_fixed": 100,
+        "plug_threshold": 25,
     }
 
 

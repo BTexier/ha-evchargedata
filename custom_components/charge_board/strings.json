@@ -113,13 +113,15 @@
             "target_fixed": "Fixed target level",
             "target_source": "Objective source",
             "odometer_entity": "Odometer",
-            "fuel_l100": "Reference petrol consumption"
+            "fuel_l100": "Reference petrol consumption",
+            "plug_threshold": "Plug-in reminder threshold"
           },
           "data_description": {
             "soc_entity": "Sensor in %. Without it, sessions have no start and end level.",
             "target_fixed": "Used when no target entity is set.",
             "target_source": "Vehicle: the car stops by itself at its own objective. Home: EVChargeData turns the charger's switch off when the objective is reached.",
-            "fuel_l100": "Litres per 100 km of a comparable petrol car, for the Statistics comparison."
+            "fuel_l100": "Litres per 100 km of a comparable petrol car, for the Statistics comparison.",
+            "plug_threshold": "Below this battery level the car is flagged 'to plug in' (default 25 %)."
           }
         },
         "reconfigure": {
@@ -132,13 +134,15 @@
             "target_fixed": "Fixed target level",
             "target_source": "Objective source",
             "odometer_entity": "Odometer",
-            "fuel_l100": "Reference petrol consumption"
+            "fuel_l100": "Reference petrol consumption",
+            "plug_threshold": "Plug-in reminder threshold"
           },
           "data_description": {
             "soc_entity": "Sensor in %. Without it, sessions have no start and end level.",
             "target_fixed": "Used when no target entity is set.",
             "target_source": "Vehicle: the car stops by itself at its own objective. Home: EVChargeData turns the charger's switch off when the objective is reached.",
-            "fuel_l100": "Litres per 100 km of a comparable petrol car, for the Statistics comparison."
+            "fuel_l100": "Litres per 100 km of a comparable petrol car, for the Statistics comparison.",
+            "plug_threshold": "Below this battery level the car is flagged 'to plug in' (default 25 %)."
           }
         }
       },
@@ -184,6 +188,14 @@
       },
       "consumption_since_charge": {
         "name": "Consumption since charge"
+      },
+      "recharge_cost": {
+        "name": "Estimated recharge cost"
+      }
+    },
+    "binary_sensor": {
+      "to_plug": {
+        "name": "To plug in"
       }
     }
   },

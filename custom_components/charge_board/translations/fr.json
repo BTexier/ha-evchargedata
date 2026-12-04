@@ -113,13 +113,15 @@
             "target_fixed": "Niveau visé fixe",
             "target_source": "Source de l'objectif",
             "odometer_entity": "Compteur kilométrique",
-            "fuel_l100": "Consommation essence de référence"
+            "fuel_l100": "Consommation essence de référence",
+            "plug_threshold": "Seuil « à brancher »"
           },
           "data_description": {
             "soc_entity": "Capteur en %. Sans lui, les sessions n'ont pas de niveau de départ ni d'arrivée.",
             "target_fixed": "Utilisé si aucune entité de niveau visé n'est choisie.",
             "target_source": "Le véhicule : la voiture s'arrête seule à son objectif. La maison : EVChargeData coupe l'interrupteur du chargeur quand l'objectif est atteint.",
-            "fuel_l100": "Litres aux 100 km d'une voiture essence comparable, pour la comparaison des Statistiques."
+            "fuel_l100": "Litres aux 100 km d'une voiture essence comparable, pour la comparaison des Statistiques.",
+            "plug_threshold": "Sous ce niveau de batterie, la voiture est signalée « à brancher » (25 % par défaut)."
           }
         },
         "reconfigure": {
@@ -132,13 +134,15 @@
             "target_fixed": "Niveau visé fixe",
             "target_source": "Source de l'objectif",
             "odometer_entity": "Compteur kilométrique",
-            "fuel_l100": "Consommation essence de référence"
+            "fuel_l100": "Consommation essence de référence",
+            "plug_threshold": "Seuil « à brancher »"
           },
           "data_description": {
             "soc_entity": "Capteur en %. Sans lui, les sessions n'ont pas de niveau de départ ni d'arrivée.",
             "target_fixed": "Utilisé si aucune entité de niveau visé n'est choisie.",
             "target_source": "Le véhicule : la voiture s'arrête seule à son objectif. La maison : EVChargeData coupe l'interrupteur du chargeur quand l'objectif est atteint.",
-            "fuel_l100": "Litres aux 100 km d'une voiture essence comparable, pour la comparaison des Statistiques."
+            "fuel_l100": "Litres aux 100 km d'une voiture essence comparable, pour la comparaison des Statistiques.",
+            "plug_threshold": "Sous ce niveau de batterie, la voiture est signalée « à brancher » (25 % par défaut)."
           }
         }
       },
@@ -184,6 +188,14 @@
       },
       "consumption_since_charge": {
         "name": "Consommation depuis la recharge"
+      },
+      "recharge_cost": {
+        "name": "Coût estimé de la recharge"
+      }
+    },
+    "binary_sensor": {
+      "to_plug": {
+        "name": "À brancher"
       }
     }
   },

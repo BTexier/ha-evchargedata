@@ -9,7 +9,7 @@ from .const import DOMAIN
 from .hub import Hub
 from .panel import async_register_panel, async_unregister_panel
 
-PLATFORMS = [Platform.SELECT, Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.SELECT, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

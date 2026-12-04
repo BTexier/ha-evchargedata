@@ -22,11 +22,13 @@ from homeassistant.util import slugify
 
 from .const import (
     DEFAULT_GAP_HOURS,
+    DEFAULT_PLUG_THRESHOLD,
     DEFAULT_POWER_THRESHOLD_W,
     DOMAIN,
     EVENT_PREFIX,
     NOTIFICATIONS,
     SIGNAL_LIVE,
+    SIGNAL_UPDATED,
     SUBENTRY_CHARGER,
     SUBENTRY_VEHICLE,
     TICK_SECONDS,
@@ -34,6 +36,7 @@ from .const import (
 from .model import Session
 from .notifications import plugged_text, reached_text, started_text, summary_text
 from .panel import URL_PATH
+from .readiness import efficiency, estimate_recharge, needs_plug, tonight_price
 from .rebuild import apply_default_day, assign_day_types, enrich, merge_rebuilt
 from .store import SessionStore
 from .target import should_cut
@@ -461,6 +464,50 @@ class Hub:
         """The vehicle's most recent finished session (sessions are kept newest first)."""
         return next((s for s in self.store.sessions if s.vehicle_id == vehicle_id), None)
 
+    def plugged_on(self, vehicle_id: str) -> str | None:
+        """First plugged-in charger with this vehicle selected."""
+        for cid in self.chargers:
+            if self.vehicle_for(cid) == vehicle_id and self.live(cid)["state"] != "free":
+                return cid
+        return None
+
+    @property
+    def has_off_peak_source(self) -> bool:
+        return bool(self.options.get("off_peak_entity") or self._windows)
+
+    def readiness(self, vehicle_id: str) -> dict:
+        """Plug in tonight? and the estimated cost of charging to the target tonight."""
+        v = self.vehicles[vehicle_id]
+        soc = self._number(v.get("soc_entity"))
+        target = self.target_for(vehicle_id)
+        threshold = v.get("plug_threshold", DEFAULT_PLUG_THRESHOLD)
+        plugged_on = self.plugged_on(vehicle_id)
+        mine = [s for s in self.store.sessions if s.vehicle_id == vehicle_id]
+        capacity = v["capacity_kwh"]
+        eff, eff_source = efficiency(mine, capacity)
+        price, band, price_source = tonight_price(
+            self.store.sessions,
+            self._day_type(),
+            self.has_off_peak_source,
+            self.options.get("off_peak_price"),
+            self.options.get("peak_price"),
+        )
+        energy, cost = estimate_recharge(soc, target, capacity, eff, price)
+        return {
+            "soc": soc,
+            "target": target,
+            "threshold": threshold,
+            "to_plug": needs_plug(soc, threshold, plugged_on is not None),
+            "plugged_on": plugged_on,
+            "energy_kwh": energy,
+            "cost": cost,
+            "price_per_kwh": price,
+            "band": band,
+            "price_source": price_source,
+            "efficiency": eff,
+            "efficiency_source": eff_source,
+        }
+
     def target_source(self, vehicle_id: str | None) -> str:
         """ "vehicle" (the car stops by itself) or "home" (EVChargeData cuts the charge).
 
@@ -607,3 +654,39 @@ class ChargerEntity(Entity):
                 self.hass, SIGNAL_LIVE.format(self.charger_id), self.async_write_ha_state
             )
         )
+
+
+class VehicleEntity(Entity):
+    """Entity attached to a vehicle device; refreshed when its level, its target, any
+    charger or the stored sessions change."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, hub: Hub, vehicle_id: str, key: str, object_suffix: str) -> None:
+        self.hub = hub
+        self.vehicle_id = vehicle_id
+        name = hub.vehicles[vehicle_id]["name"]
+        self._attr_unique_id = f"{vehicle_id}_{key}"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, vehicle_id)}, name=name)
+        # French object ids, as for the charger entities.
+        self.entity_id = f"{self.platform_domain}.{slugify(name)}_{object_suffix}"
+
+    platform_domain: str
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        v = self.hub.vehicles[self.vehicle_id]
+        watched = [e for e in (v.get("soc_entity"), v.get("target_entity")) if e]
+        if watched:
+            self.async_on_remove(
+                async_track_state_change_event(self.hass, watched, self._on_change)
+            )
+        for signal in (SIGNAL_UPDATED, *(SIGNAL_LIVE.format(c) for c in self.hub.chargers)):
+            self.async_on_remove(
+                async_dispatcher_connect(self.hass, signal, self.async_write_ha_state)
+            )
+
+    @callback
+    def _on_change(self, event: Event) -> None:
+        self.async_write_ha_state()

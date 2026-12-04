@@ -16,6 +16,7 @@ from homeassistant.helpers import selector
 
 from .const import (
     DEFAULT_GAP_HOURS,
+    DEFAULT_PLUG_THRESHOLD,
     DEFAULT_POWER_THRESHOLD_W,
     DEFAULT_TARGET,
     DOMAIN,
@@ -66,6 +67,7 @@ VEHICLE_SCHEMA = vol.Schema(
         ),
         vol.Optional("odometer_entity"): _entity("sensor"),
         vol.Optional("fuel_l100"): _number(0.1, "L/100 km", 30),
+        vol.Optional("plug_threshold", default=DEFAULT_PLUG_THRESHOLD): _number(1, "%", 100),
     }
 )
 
