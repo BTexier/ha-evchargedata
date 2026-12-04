@@ -26,6 +26,7 @@ from .const import (
     DEFAULT_POWER_THRESHOLD_W,
     DOMAIN,
     EVENT_PREFIX,
+    NOT_CHARGING_S,
     NOTIFICATIONS,
     SIGNAL_LIVE,
     SIGNAL_UPDATED,
@@ -34,7 +35,13 @@ from .const import (
     TICK_SECONDS,
 )
 from .model import Session
-from .notifications import plugged_text, reached_text, started_text, summary_text
+from .notifications import (
+    not_charging_text,
+    plugged_text,
+    reached_text,
+    started_text,
+    summary_text,
+)
 from .panel import URL_PATH
 from .readiness import efficiency, estimate_recharge, needs_plug, tonight_price
 from .rebuild import apply_default_day, assign_day_types, enrich, merge_rebuilt
@@ -97,6 +104,11 @@ class Hub:
         # EVChargeData turned the charger's switch off at a home objective (until unplug).
         self.cut: dict[str, bool] = {}
         self.reached: dict[str, bool] = {}  # target level announced for the open session
+        # Not-charging alert, per charger: start of the current idle stretch in the expected
+        # window (memory only), announced / a charge seen in the window (this plug period).
+        self.idle_since: dict[str, float | None] = {}
+        self.not_charging: dict[str, bool] = {}
+        self.hc_charged: dict[str, bool] = {}
         o = self.options
         self.priced = bool(o.get("price_entity")) or any(
             o.get(k) is not None for k in ("off_peak_price", "peak_price")
@@ -121,6 +133,9 @@ class Hub:
             )
             self.cut[cid] = bool((saved or {}).get("cut"))
             self.reached[cid] = bool((saved or {}).get("reached"))
+            self.idle_since[cid] = None
+            self.not_charging[cid] = bool((saved or {}).get("not_charging"))
+            self.hc_charged[cid] = bool((saved or {}).get("hc_charged"))
         # Also drops the states of removed chargers.
         self.store.trackers_state = {cid: self._state_of(cid) for cid in self.trackers}
 
@@ -168,6 +183,9 @@ class Hub:
             if self._reached_now(cid):
                 announced = True
                 self._announce(cid, TrackerEvent("reached", sample.t))
+            if self._not_charging_now(cid, sample):
+                announced = True
+                self._announce(cid, TrackerEvent("not_charging", sample.t))
             async_dispatcher_send(self.hass, SIGNAL_LIVE.format(cid))
         if announced:
             # Written now, not within the save delay: a crash must not announce it twice.
@@ -180,6 +198,8 @@ class Hub:
             **self.trackers[charger_id].to_dict(),
             "cut": self.cut.get(charger_id, False),
             "reached": self.reached.get(charger_id, False),
+            "not_charging": self.not_charging.get(charger_id, False),
+            "hc_charged": self.hc_charged.get(charger_id, False),
         }
 
     @callback
@@ -206,6 +226,39 @@ class Hub:
         if soc < target:
             return False
         self.reached[charger_id] = True
+        return True
+
+    @callback
+    def _not_charging_now(self, charger_id: str, sample: Sample) -> bool:
+        """True once per plug period, after NOT_CHARGING_S without a charge where one is expected.
+
+        Expected: in the off-peak window, or at any time without an off-peak source. A charge
+        seen in the window ends the watch for this plug period (stops after that are normal:
+        full car, load shedding). An unknown power is no evidence: the stretch starts over.
+        """
+        if not sample.plugged:
+            self.idle_since[charger_id] = None
+            self.not_charging[charger_id] = self.hc_charged[charger_id] = False
+            return False
+        if sample.off_peak is not True and self.has_off_peak_source:
+            self.idle_since[charger_id] = None
+            return False
+        threshold = self.trackers[charger_id].settings.power_threshold_w
+        if sample.power_w is not None and sample.power_w >= threshold:
+            self.hc_charged[charger_id] = True
+        if sample.power_w is None or self.hc_charged[charger_id]:
+            self.idle_since[charger_id] = None
+            return False
+        since = self.idle_since[charger_id]
+        if since is None:
+            self.idle_since[charger_id] = sample.t
+            return False
+        if self.not_charging[charger_id] or sample.t - since < NOT_CHARGING_S:
+            return False
+        target = self.target_for(self.vehicle_for(charger_id))
+        if sample.soc is not None and target is not None and sample.soc >= target:
+            return False
+        self.not_charging[charger_id] = True
         return True
 
     @callback
@@ -286,6 +339,18 @@ class Hub:
             data |= {"soc": soc, "target": self.target_for(vehicle_id)}
             currency = self.hass.config.currency
             text = lambda: reached_text(lang, name, soc, sess, currency)
+        elif event.kind == "not_charging":
+            since = self.idle_since[charger_id]
+            target = self.target_for(vehicle_id)
+            sess = self.trackers[charger_id].current
+            data |= {
+                "plugged_at": sess.plugged_at if sess else None,
+                "since": since,
+                "soc": soc,
+                "target": target,
+            }
+            hhmm = dt_util.as_local(dt_util.utc_from_timestamp(since)).strftime("%H:%M")
+            text = lambda: not_charging_text(lang, charger, name, hhmm, soc, target)
         elif event.kind == "started":
             sess = self.trackers[charger_id].current
             data |= {"charge_start": sess.charge_start if sess else None, "soc": soc}

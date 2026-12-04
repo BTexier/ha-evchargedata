@@ -67,3 +67,20 @@ def test_summary_degraded_and_gap_closed():
         "Charging finished",
         "15.5 kWh (estimated)\nCharged 45 min",
     )
+
+
+def test_not_charging_text():
+    from custom_components.charge_board.notifications import not_charging_text
+
+    assert not_charging_text("fr", "Dé", "Twingo", "22:41", 63, 100) == (
+        "Twingo branchée sans charger",
+        "Aucune charge depuis 22:41 · Dé · Batterie 63 % → 100 %",
+    )
+    assert not_charging_text("fr", "Dé", None, "22:41", None, None) == (
+        "Véhicule branché sans charger",
+        "Aucune charge depuis 22:41 · Dé",
+    )
+    assert not_charging_text("en", "Dé", "Twingo", "22:41", 63, 100) == (
+        "Twingo plugged in but not charging",
+        "No charge since 22:41 · Dé · Battery 63% → 100%",
+    )

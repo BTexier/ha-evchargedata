@@ -24,5 +24,7 @@ SUBENTRY_VEHICLE = "vehicle"
 SIGNAL_UPDATED = f"{DOMAIN}_updated"
 # Live data of one charger changed (after every sample); format with the charger id.
 SIGNAL_LIVE = f"{DOMAIN}_live_{{}}"
-NOTIFICATIONS = ["plugged", "started", "reached", "unplugged"]
+NOTIFICATIONS = ["plugged", "started", "reached", "not_charging", "unplugged"]
+# A plugged-in car that has not charged this long where a charge is expected is announced.
+NOT_CHARGING_S = 600
 EVENT_PREFIX = f"{DOMAIN}_"

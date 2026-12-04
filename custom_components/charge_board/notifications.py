@@ -23,6 +23,9 @@ _TEXTS = {
         "battery": "Batterie {} % → {} %",
         "charged": "Charge {}",
         "plugged_for": "branchée {}",
+        "not_charging": "{} branchée sans charger",
+        "not_charging_anon": "Véhicule branché sans charger",
+        "no_charge_since": "Aucune charge depuis {}",
     },
     "en": {
         "plugged": "{} plugged in",
@@ -42,6 +45,9 @@ _TEXTS = {
         "battery": "Battery {}% → {}%",
         "charged": "Charged {}",
         "plugged_for": "plugged in {}",
+        "not_charging": "{} plugged in but not charging",
+        "not_charging_anon": "Vehicle plugged in but not charging",
+        "no_charge_since": "No charge since {}",
     },
 }
 
@@ -126,3 +132,18 @@ def summary_text(
         plugged_for = t["plugged_for"].format(_duration(s.unplugged_at - s.plugged_at))
     lines.append(_join(t["charged"].format(_duration(s.charging_s)), plugged_for))
     return title, "\n".join(lines)
+
+
+def not_charging_text(
+    lang: str,
+    charger: str,
+    vehicle: str | None,
+    since: str,
+    soc: float | None,
+    target: float | None,
+) -> tuple[str, str]:
+    """`since` is the local time (HH:MM) the car has been waiting from."""
+    t = _TEXTS[lang]
+    title = t["not_charging"].format(vehicle) if vehicle else t["not_charging_anon"]
+    battery = t["battery"].format(_pct(soc), _pct(target)) if None not in (soc, target) else None
+    return title, _join(t["no_charge_since"].format(since), charger, battery)

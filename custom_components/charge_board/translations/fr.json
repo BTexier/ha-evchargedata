@@ -163,6 +163,7 @@
         "plugged": "Branchement",
         "started": "Démarrage de la charge",
         "reached": "Objectif atteint",
+        "not_charging": "Branchée sans charger",
         "unplugged": "Débranchement (résumé)"
       }
     },

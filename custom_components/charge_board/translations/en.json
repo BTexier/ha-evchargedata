@@ -163,6 +163,7 @@
         "plugged": "Plugged in",
         "started": "Charging started",
         "reached": "Target reached",
+        "not_charging": "Plugged in but not charging",
         "unplugged": "Unplugged (summary)"
       }
     },
