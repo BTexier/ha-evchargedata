@@ -135,6 +135,21 @@ async def overview(hub: Hub, msg: dict) -> dict:
     }
 
 
+CONSUMPTION_CACHE_S = 3600
+
+
+async def _cached_consumption(hub: Hub, vid: str, now: float) -> float | None:
+    """The overview is refetched on every live update: the recorder is asked once an hour,
+    or when sessions were added or removed."""
+    n = len(hub.store.sessions)
+    hit = hub.consumption_cache.get(vid)
+    if hit and hit[1] == n and now - hit[0] < CONSUMPTION_CACHE_S:
+        return hit[2]
+    value = await _consumption_30d(hub, vid, now)
+    hub.consumption_cache[vid] = (now, n, value)
+    return value
+
+
 async def _overview_vehicle(hub: Hub, vid: str, now: float) -> dict:
     v = hub.vehicles[vid]
     r = hub.readiness(vid)
@@ -146,7 +161,7 @@ async def _overview_vehicle(hub: Hub, vid: str, now: float) -> dict:
         "band": r["band"],
         "price_source": r["price_source"],
         "autonomy_km": _autonomy(
-            v.get("capacity_kwh"), r["soc"], await _consumption_30d(hub, vid, now)
+            v.get("capacity_kwh"), r["soc"], await _cached_consumption(hub, vid, now)
         ),
     }
 

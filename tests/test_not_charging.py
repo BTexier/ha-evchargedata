@@ -131,3 +131,14 @@ async def test_base_tariff_counts_from_plug(hass, freezer):
     assert events == []
     await _run(hass, freezer, 90)
     assert len(events) == 1
+
+
+async def test_plug_sensor_blip_keeps_the_plug_period(hass, freezer):
+    _, events = await _start(hass, freezer, HC, 22, 41)
+    await _run(hass, freezer, 11 * 60)
+    assert len(events) == 1
+    await _set(hass, "binary_sensor.plug", "unavailable")
+    await _run(hass, freezer, 60)
+    await _set(hass, "binary_sensor.plug", "on")
+    await _run(hass, freezer, 20 * 60)
+    assert len(events) == 1

@@ -431,3 +431,18 @@ async def test_overview_includes_vehicle_readiness(env, hass, monkeypatch):
     assert v["cost"] == pytest.approx(27.5 * 0.60 / 0.9 * 0.2)
     assert v["band"] == "|"
     assert v["autonomy_km"] == pytest.approx(27.5 * 0.20 / 13.0 * 100)
+
+
+async def test_overview_caches_the_30_day_consumption(env, monkeypatch):
+    hub, _cid, _vid, ws = env
+    calls = []
+
+    async def km(vehicle_id, start, end):
+        calls.append(start)
+        return 100.0, start
+
+    monkeypatch.setattr(hub, "async_km_between", km)
+    for i in (1, 2):
+        await ws.send_json({"id": i, "type": "charge_board/overview"})
+        await ws.receive_json()
+    assert len(calls) == 1

@@ -131,8 +131,7 @@ class ChargeBoardPanel extends LitElement {
       background: var(--app-header-background-color, var(--primary-color));
       color: var(--app-header-text-color, var(--text-primary-color, #fff));
       border-bottom: var(--app-header-border-bottom, none);
-      /* HA's own inset: the iOS app sets it, env() alone counts the notch twice there. */
-      padding-top: var(--safe-area-inset-top, env(safe-area-inset-top));
+      /* No top inset here: HA's ha-panel-custom already pads the panel by --safe-area-inset-top. */
     }
     .toolbar {
       display: flex;

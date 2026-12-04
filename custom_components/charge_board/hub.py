@@ -107,6 +107,8 @@ class Hub:
         # Not-charging alert, per charger: start of the current idle stretch in the expected
         # window (memory only), announced / a charge seen in the window (this plug period).
         self.idle_since: dict[str, float | None] = {}
+        # Overview: 30-day consumption per vehicle -> (computed at, sessions count, value).
+        self.consumption_cache: dict[str, tuple[float, int, float | None]] = {}
         self.not_charging: dict[str, bool] = {}
         self.hc_charged: dict[str, bool] = {}
         o = self.options
@@ -136,6 +138,8 @@ class Hub:
             self.idle_since[cid] = None
             self.not_charging[cid] = bool((saved or {}).get("not_charging"))
             self.hc_charged[cid] = bool((saved or {}).get("hc_charged"))
+            # ponytail: flags of a plug period that ended while HA was down are kept, which
+            # can hide one alert; compare plug times if that ever matters.
         # Also drops the states of removed chargers.
         self.store.trackers_state = {cid: self._state_of(cid) for cid in self.trackers}
 
@@ -236,6 +240,10 @@ class Hub:
         seen in the window ends the watch for this plug period (stops after that are normal:
         full car, load shedding). An unknown power is no evidence: the stretch starts over.
         """
+        if sample.plugged is None:
+            # Plug sensor blip: no evidence either way, the plug period goes on.
+            self.idle_since[charger_id] = None
+            return False
         if not sample.plugged:
             self.idle_since[charger_id] = None
             self.not_charging[charger_id] = self.hc_charged[charger_id] = False
