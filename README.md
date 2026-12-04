@@ -67,11 +67,12 @@ In the integration options, pick the **phone to notify** (any `notify.mobile_app
 - **Plugged in**: vehicle, charger, battery level and target when known.
 - **Charging started**: once per session, after 5 minutes of continuous charging (a few seconds at plug-in do not count).
 - **Target reached**: once per session, when the battery level read since the charge began meets the target (energy and cost so far).
+- **Plugged in but not charging**: once per plug-in, when the car has drawn nothing for 10 minutes while a charge is expected (off-peak hours, or any time without an off-peak source) and its battery is below the target. Not ticked by default on an existing setup: tick it in the options.
 - **Unplugged**: the session summary (energy, cost, off-peak share, battery, charging and plugged-in time).
 
 Tapping a notification opens the EVChargeData panel. The texts follow Home Assistant's language (French, otherwise English).
 
-The same moments are fired as events whatever the notification settings, for your own automations: `charge_board_plugged` (`soc`, `target`), `charge_board_started` (`charge_start`, `soc`), `charge_board_reached` (`soc`, `target`) and `charge_board_unplugged` (`session`, the full recorded session). All carry `charger_id`, `charger_name`, `vehicle_id` and `vehicle_name`.
+The same moments are fired as events whatever the notification settings, for your own automations: `charge_board_plugged` (`soc`, `target`), `charge_board_started` (`charge_start`, `soc`), `charge_board_reached` (`soc`, `target`), `charge_board_not_charging` (`plugged_at`, `since`, `soc`, `target`) and `charge_board_unplugged` (`session`, the full recorded session). All carry `charger_id`, `charger_name`, `vehicle_id` and `vehicle_name`.
 
 ### Statistics
 
@@ -91,6 +92,10 @@ The petrol comparison uses the vehicle's **reference petrol consumption** (L/100
 The **Vehicles** tab shows one card per vehicle: battery and target, consumption over 30 days (energy charged ÷ km), odometer, estimated range, the battery over 30 days with the charges, consumption per month, and the state of each configured sensor ("Edit" opens the vehicle settings).
 
 Each vehicle also gets a sensor **Consumption since charge** (`sensor.<vehicle>_consommation_recharge`, kWh/100 km): the battery used since the last unplug divided by the distance driven, from 5 km on.
+
+Two more entities help decide whether to plug in tonight, also shown at the top of the **Overview** tab:
+- **To plug in** (`binary_sensor.<vehicle>_a_brancher`): on when the battery is below the vehicle's **plug-in reminder threshold** (25 % by default, in the vehicle settings) and it is not plugged in. Unavailable without a battery level.
+- **Estimated recharge cost** (`sensor.<vehicle>_cout_recharge_estime`): from the current level to the target, tonight. Energy = missing % × capacity ÷ charging efficiency (measured on the vehicle's sessions with both levels, 90 % until there are 3). Price = the average paid in tonight's tariff band (off-peak of today's day type with Tempo, off-peak with peak/off-peak, the single band with a base rate); otherwise the off-peak or fixed price of the options; unknown without either. Attributes: `energy_kwh`, `price_per_kwh`, `band`, `efficiency`, `efficiency_source`, `price_source`.
 
 ### Home target
 
@@ -194,11 +199,12 @@ Dans les options de l'intégration, choisir le **téléphone à notifier** (un s
 - **Branchement** : véhicule, chargeur, niveau de batterie et niveau visé s'ils sont connus.
 - **Démarrage de la charge** : une fois par session, après 5 minutes de charge continue (quelques secondes au branchement ne comptent pas).
 - **Objectif atteint** : une fois par session, quand le niveau de batterie lu depuis le début de la charge atteint l'objectif (énergie et coût jusque-là).
+- **Branchée sans charger** : une fois par branchement, quand la voiture n'a rien consommé pendant 10 minutes alors qu'une charge est attendue (heures creuses, ou à toute heure sans source heures creuses) et que sa batterie est sous l'objectif. Pas cochée d'office sur une installation existante : la cocher dans les options.
 - **Débranchement** : le résumé de la session (énergie, coût, part en heures creuses, batterie, durées de charge et de branchement).
 
 Toucher une notification ouvre le panneau EVChargeData. Les textes suivent la langue de Home Assistant (français, sinon anglais).
 
-Les mêmes moments sont émis en événements, quels que soient les réglages de notification, pour vos propres automatisations : `charge_board_plugged` (`soc`, `target`), `charge_board_started` (`charge_start`, `soc`), `charge_board_reached` (`soc`, `target`) et `charge_board_unplugged` (`session`, la session enregistrée complète). Tous portent `charger_id`, `charger_name`, `vehicle_id` et `vehicle_name`.
+Les mêmes moments sont émis en événements, quels que soient les réglages de notification, pour vos propres automatisations : `charge_board_plugged` (`soc`, `target`), `charge_board_started` (`charge_start`, `soc`), `charge_board_reached` (`soc`, `target`), `charge_board_not_charging` (`plugged_at`, `since`, `soc`, `target`) et `charge_board_unplugged` (`session`, la session enregistrée complète). Tous portent `charger_id`, `charger_name`, `vehicle_id` et `vehicle_name`.
 
 ### Statistiques
 
@@ -218,6 +224,10 @@ La comparaison essence utilise la **consommation essence de référence** du vé
 L'onglet **Véhicules** montre une fiche par véhicule : batterie et objectif, consommation sur 30 jours (énergie rechargée ÷ km), compteur, autonomie estimée, la batterie sur 30 jours avec les recharges, la consommation par mois et l'état de chaque capteur configuré (« Modifier » ouvre les réglages du véhicule).
 
 Chaque véhicule a aussi un capteur **Consommation depuis la recharge** (`sensor.<véhicule>_consommation_recharge`, kWh/100 km) : batterie consommée depuis le dernier débranchement divisée par la distance parcourue, à partir de 5 km.
+
+Deux autres entités aident à décider s'il faut brancher ce soir, reprises en tête de l'onglet **Aperçu** :
+- **À brancher** (`binary_sensor.<véhicule>_a_brancher`) : allumé quand la batterie est sous le **seuil « à brancher »** du véhicule (25 % par défaut, dans les réglages du véhicule) et qu'il n'est pas branché. Indisponible sans niveau de batterie.
+- **Coût estimé de la recharge** (`sensor.<véhicule>_cout_recharge_estime`) : du niveau actuel à l'objectif, cette nuit. Énergie = % manquant × capacité ÷ rendement de charge (mesuré sur les sessions du véhicule qui ont les deux niveaux, 90 % tant qu'il n'y en a pas 3). Prix = la moyenne payée dans la tranche de ce soir (heures creuses de la couleur du jour en Tempo, heures creuses en HC/HP, la tranche unique en Base) ; sinon le prix heures creuses ou fixe des options ; inconnu sans l'un ni l'autre. Attributs : `energy_kwh`, `price_per_kwh`, `band`, `efficiency`, `efficiency_source`, `price_source`.
 
 ### Objectif maison
 
