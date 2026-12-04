@@ -461,4 +461,4 @@ export class ChargeBoardSessionDetail extends LitElement {
   `;
 }
 
-customElements.define("charge-board-session-detail", ChargeBoardSessionDetail);
+if (!customElements.get("charge-board-session-detail")) customElements.define("charge-board-session-detail", ChargeBoardSessionDetail);

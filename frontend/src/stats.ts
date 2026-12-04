@@ -234,4 +234,4 @@ export class ChargeBoardStats extends LitElement {
   ];
 }
 
-customElements.define("charge-board-stats", ChargeBoardStats);
+if (!customElements.get("charge-board-stats")) customElements.define("charge-board-stats", ChargeBoardStats);

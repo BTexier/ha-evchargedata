@@ -1,5 +1,12 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { getOverview, type ChargerOverview, type HomeAssistant, type Overview } from "./api";
+import {
+  getOverview,
+  type ChargerOverview,
+  type HomeAssistant,
+  type Overview,
+  type OverviewVehicle,
+} from "./api";
+import { bandLabel } from "./bands";
 import {
   DASH,
   formatCost,
@@ -12,11 +19,19 @@ import {
   formatWhen,
 } from "./format";
 import { errorKey, langOf, localeOf, t, type Key } from "./i18n";
+import { readinessBadge, type Badge } from "./readiness";
 
 const STATE_COLOR = {
   charging: "var(--success-color, #43a047)",
   plugged: "var(--info-color, #039be5)",
   free: "var(--disabled-text-color, #9e9e9e)",
+};
+
+const BADGE_COLOR: Record<Badge, string> = {
+  plug_tonight: "var(--warning-color, #ffa600)",
+  no_need: "var(--success-color, #43a047)",
+  plugged_badge: STATE_COLOR.plugged,
+  charging_badge: STATE_COLOR.charging,
 };
 
 export class ChargeBoardOverview extends LitElement {
@@ -61,13 +76,15 @@ export class ChargeBoardOverview extends LitElement {
   render() {
     if (this._error) return html`<p class="message">${this._t(this._error as Key)}</p>`;
     if (!this._data) return html`<p class="message">${this._t("loading")}</p>`;
-    const { chargers, style } = this._data;
+    const { chargers, style, vehicles } = this._data;
     if (!chargers.length) return html`<p class="message">${this._t("no_chargers")}</p>`;
+    const cars = html`${vehicles.map((v) => this._vehicle(v))}`;
     if (style !== "compact") {
-      return html`<div class="grid">${chargers.map((c) => this._card(c))}</div>`;
+      return html`<div class="grid">${cars}${chargers.map((c) => this._card(c))}</div>`;
     }
     const open = chargers.find((c) => c.id === this._open);
     return html`
+      <div class="grid">${cars}</div>
       <div class="grid compact">${chargers.map((c) => this._tile(c))}</div>
       ${open
         ? html`<dialog @close=${() => (this._open = undefined)} @click=${this._backdropClose}>
@@ -98,6 +115,41 @@ export class ChargeBoardOverview extends LitElement {
       day: (ts: number) => formatDay(ts, locale, tz),
       cost: (v: number | null | undefined) => formatCost(v, this._data!.currency, locale),
     };
+  }
+
+  /** Plug in tonight?, level and autonomy, and what charging to the target would cost. */
+  private _vehicle(v: OverviewVehicle) {
+    const f = this._fmt;
+    const charger = this._data!.chargers.find((c) => c.id === v.plugged_on);
+    const badge = readinessBadge(v, charger?.state);
+    const level = [
+      v.soc == null ? DASH : `${Math.round(v.soc)} %`,
+      v.autonomy_km == null ? null : `~${Math.round(v.autonomy_km)} km`,
+    ].filter(Boolean);
+    let recharge: string | null = null;
+    if (v.energy_kwh === 0) recharge = this._t("battery_full");
+    else if (v.cost != null && v.energy_kwh != null && v.target != null) {
+      const band = v.band && v.band !== "|" ? bandLabel(v.band, (k) => this._t(k)) : null;
+      recharge = this._t("recharge_to", {
+        target: `${Math.round(v.target)} %`,
+        energy: formatEnergy(v.energy_kwh, f.locale),
+        cost: f.cost(v.cost),
+      });
+      if (band) recharge += ` (${band})`;
+    }
+    return html`
+      <ha-card class="card" style="--state:${badge ? BADGE_COLOR[badge] : STATE_COLOR.free}">
+        <div class="head">
+          <span class="name"><ha-icon icon="mdi:car-electric"></ha-icon>${v.name}</span>
+          ${badge ? html`<span class="state">${this._t(badge)}</span>` : nothing}
+        </div>
+        ${v.soc == null
+          ? nothing
+          : html`<div class="bar"><div style="width:${Math.min(100, Math.max(0, v.soc))}%"></div></div>`}
+        <div class="level">${level.join(" · ")}</div>
+        ${recharge ? html`<div class="muted">${recharge}</div>` : nothing}
+      </ha-card>
+    `;
   }
 
   private _stateLabel(c: ChargerOverview) {
@@ -210,10 +262,11 @@ export class ChargeBoardOverview extends LitElement {
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      grid-template-columns: 1fr;
       gap: 16px;
-      max-width: 1200px;
-      margin: 0 auto;
+    }
+    .grid + .grid {
+      margin-top: 16px;
     }
     .grid.compact {
       grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -227,6 +280,9 @@ export class ChargeBoardOverview extends LitElement {
         grid-template-columns: 1fr;
         gap: 8px;
       }
+      .grid + .grid {
+        margin-top: 8px;
+      }
     }
     ha-card {
       display: block;
@@ -238,7 +294,14 @@ export class ChargeBoardOverview extends LitElement {
     }
     .card {
       padding: 16px;
-      border-left: 5px solid var(--state);
+    }
+    .card .bar {
+      margin-top: 12px;
+    }
+    .level {
+      margin-top: 8px;
+      font-size: 1.15em;
+      font-weight: 600;
     }
     .head {
       display: flex;
@@ -351,4 +414,4 @@ export class ChargeBoardOverview extends LitElement {
   `;
 }
 
-customElements.define("charge-board-overview", ChargeBoardOverview);
+if (!customElements.get("charge-board-overview")) customElements.define("charge-board-overview", ChargeBoardOverview);

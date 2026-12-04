@@ -265,4 +265,4 @@ export class ChargeBoardVehicles extends LitElement {
   ];
 }
 
-customElements.define("charge-board-vehicles", ChargeBoardVehicles);
+if (!customElements.get("charge-board-vehicles")) customElements.define("charge-board-vehicles", ChargeBoardVehicles);

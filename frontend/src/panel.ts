@@ -131,7 +131,8 @@ class ChargeBoardPanel extends LitElement {
       background: var(--app-header-background-color, var(--primary-color));
       color: var(--app-header-text-color, var(--text-primary-color, #fff));
       border-bottom: var(--app-header-border-bottom, none);
-      padding-top: env(safe-area-inset-top);
+      /* HA's own inset: the iOS app sets it, env() alone counts the notch twice there. */
+      padding-top: var(--safe-area-inset-top, env(safe-area-inset-top));
     }
     .toolbar {
       display: flex;
@@ -185,7 +186,17 @@ class ChargeBoardPanel extends LitElement {
       opacity: 1;
       border-bottom-color: currentColor;
     }
+    @media (max-width: 600px) {
+      /* The four tabs fit on a 375 px phone. */
+      nav {
+        padding: 0 4px;
+      }
+      nav button {
+        padding: 12px 8px;
+        font-size: 13px;
+      }
+    }
   `;
 }
 
-customElements.define("charge-board-panel", ChargeBoardPanel);
+if (!customElements.get("charge-board-panel")) customElements.define("charge-board-panel", ChargeBoardPanel);

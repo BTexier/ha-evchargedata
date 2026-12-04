@@ -63,11 +63,27 @@ export interface ChargerOverview {
   last_session: Session | null;
 }
 
+/** One vehicle in the overview: plug in tonight?, autonomy and the estimated recharge. */
+export interface OverviewVehicle {
+  id: string;
+  name: string;
+  soc: number | null;
+  target: number | null;
+  threshold: number;
+  to_plug: boolean | null;
+  plugged_on: string | null;
+  autonomy_km: number | null;
+  energy_kwh: number | null;
+  cost: number | null;
+  band: string | null;
+  price_source: "history" | "other_day_type" | "fixed" | null;
+}
+
 export interface Overview {
   style: "detailed" | "compact";
   currency: string;
   chargers: ChargerOverview[];
-  vehicles: { id: string; name: string }[];
+  vehicles: OverviewVehicle[];
 }
 
 export interface SessionsSummary {
