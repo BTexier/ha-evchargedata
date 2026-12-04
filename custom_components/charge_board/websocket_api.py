@@ -131,7 +131,23 @@ async def overview(hub: Hub, msg: dict) -> dict:
         "style": hub.options.get("overview_style", "detailed"),
         "currency": hub.hass.config.currency,
         "chargers": chargers,
-        "vehicles": [{"id": vid, "name": v["name"]} for vid, v in hub.vehicles.items()],
+        "vehicles": [await _overview_vehicle(hub, vid, now) for vid in hub.vehicles],
+    }
+
+
+async def _overview_vehicle(hub: Hub, vid: str, now: float) -> dict:
+    v = hub.vehicles[vid]
+    r = hub.readiness(vid)
+    keys = ("soc", "target", "threshold", "to_plug", "plugged_on", "energy_kwh", "cost")
+    return {
+        "id": vid,
+        "name": v["name"],
+        **{k: r[k] for k in keys},
+        "band": r["band"],
+        "price_source": r["price_source"],
+        "autonomy_km": _autonomy(
+            v.get("capacity_kwh"), r["soc"], await _consumption_30d(hub, vid, now)
+        ),
     }
 
 
@@ -319,21 +335,8 @@ async def vehicle(hub: Hub, msg: dict) -> dict:
     mine = [s for s in hub.store.sessions if s.vehicle_id == vid]
 
     start = now - 30 * 86400
-    km_30d, covered_from = await hub.async_km_between(vid, start, now)
-    first = _first_start(mine)
-    if first is not None and first > covered_from:
-        # Nothing recorded before the first charge: km from it, the charges after it.
-        km_30d, covered_from = await hub.async_km_between(vid, first, now)
-        energy_30d = sum(s.energy_kwh for s in mine if _start(s) > covered_from)
-    else:
-        energy_30d = sum(s.energy_kwh for s in mine if _start(s) >= covered_from)
-    enough = km_30d is not None and km_30d >= MIN_KM_FOR_CONSUMPTION and energy_30d > 0
-    consumption = energy_30d / km_30d * 100 if enough else None
-    autonomy = (
-        capacity * soc / 100 / consumption * 100
-        if consumption and soc is not None and capacity
-        else None
-    )
+    consumption = await _consumption_30d(hub, vid, now)
+    autonomy = _autonomy(capacity, soc, consumption)
     months = _last_months(now)
     km, partial = await hub.async_km_by_month(vid, months)
     rows = month_rows(mine, months, km, _tz(), partial)
@@ -386,6 +389,28 @@ async def vehicle(hub: Hub, msg: dict) -> dict:
         "cut_ignored": source == "home"
         and not any(c.get("plug_entity") and c.get("switch_entity") for c in hub.chargers.values()),
     }
+
+
+async def _consumption_30d(hub: Hub, vid: str, now: float) -> float | None:
+    """Charger kWh per 100 km over the last 30 days, None below MIN_KM_FOR_CONSUMPTION."""
+    mine = [s for s in hub.store.sessions if s.vehicle_id == vid]
+    start = now - 30 * 86400
+    km_30d, covered_from = await hub.async_km_between(vid, start, now)
+    first = _first_start(mine)
+    if first is not None and first > covered_from:
+        # Nothing recorded before the first charge: km from it, the charges after it.
+        km_30d, covered_from = await hub.async_km_between(vid, first, now)
+        energy_30d = sum(s.energy_kwh for s in mine if _start(s) > covered_from)
+    else:
+        energy_30d = sum(s.energy_kwh for s in mine if _start(s) >= covered_from)
+    enough = km_30d is not None and km_30d >= MIN_KM_FOR_CONSUMPTION and energy_30d > 0
+    return energy_30d / km_30d * 100 if enough else None
+
+
+def _autonomy(capacity: float | None, soc: float | None, consumption: float | None) -> float | None:
+    if not consumption or soc is None or not capacity:
+        return None
+    return capacity * soc / 100 / consumption * 100
 
 
 def _first_start(sessions: list[Session]) -> float | None:

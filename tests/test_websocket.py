@@ -157,7 +157,7 @@ async def test_overview_estimated_end_only_when_known(hass, env, freezer):
     r = (await ws.receive_json())["result"]
     c = r["chargers"][0]
     assert (r["style"], r["currency"]) == ("detailed", hass.config.currency)
-    assert r["vehicles"] == [{"id": vid, "name": "Twingo"}]
+    assert [(v["id"], v["name"]) for v in r["vehicles"]] == [(vid, "Twingo")]
     assert c["state"] == "free" and c["estimated_end"] is None and c["last_session"]["id"] == "a"
     assert c["vehicle"] == {
         "id": vid,
@@ -405,3 +405,29 @@ async def test_stats_rolling_without_odometer_keeps_the_petrol_reference(env, mo
     cur = (await ws.receive_json())["result"]["rolling"]["current"]
     assert (cur["fuel_price"], cur["fuel_l100"]) == (2.0, 5.7)
     assert cur["km"] is None and cur["cost_per_100km"] is None
+
+
+async def test_overview_includes_vehicle_readiness(env, hass, monkeypatch):
+    hub, _cid, vid, ws = env
+
+    async def km(vehicle_id, start, end):
+        return 100.0, start
+
+    monkeypatch.setattr(hub, "async_km_between", km)
+    now = dt_util.utcnow().timestamp()
+    await put(
+        hub,
+        sess("first", now - 40 * 86400, kwh=5, vehicle_id=vid),
+        sess("a", now - 86400, kwh=13, cost=1.8, vehicle_id=vid),
+    )
+    hass.states.async_set("sensor.soc", "20")
+    await ws.send_json({"id": 1, "type": "charge_board/overview"})
+    res = (await ws.receive_json())["result"]
+    v = res["vehicles"][0]
+    assert v["id"] == vid and v["name"] == "Twingo"
+    assert v["to_plug"] is True
+    assert v["threshold"] == 25
+    assert v["plugged_on"] is None
+    assert v["cost"] == pytest.approx(27.5 * 0.60 / 0.9 * 0.2)
+    assert v["band"] == "|"
+    assert v["autonomy_km"] == pytest.approx(27.5 * 0.20 / 13.0 * 100)
